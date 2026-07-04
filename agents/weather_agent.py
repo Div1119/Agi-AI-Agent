@@ -15,19 +15,20 @@ class WeatherAgent:
         # Initialize the model (using gemini-2.0-flash as requested)
         self.model = genai.GenerativeModel("gemini-2.0-flash")
 
-    def simulate_weather(self, day: int) -> dict:
+    def simulate_weather(self, day: int, crops_list: str = "rice, wheat, corn") -> dict:
         """
         Simulates the weather for the farm on a given day.
         
         Parameters:
             day (int): The day number.
+            crops_list (str): Comma separated list of crops to evaluate.
             
         Returns:
             dict: A dictionary containing:
                 - rain_probability (int, 0-100)
                 - temperature (float, in Celsius)
                 - risk (str, 'low', 'medium', or 'high')
-                - recommended_crop (str, 'rice', 'wheat', or 'corn')
+                - recommended_crop (str, recommended crop from crops_list)
         """
         prompt = f"""
 Simulate weather conditions for a farm on day {day}.
@@ -35,7 +36,7 @@ Return ONLY a valid JSON object with the following fields:
 - "rain_probability": an integer between 0 and 100 representing the probability of rain.
 - "temperature": a number representing the temperature in Celsius.
 - "risk": a string representing the risk level ("low", "medium", or "high").
-- "recommended_crop": a string representing the recommended crop ("rice", "wheat", or "corn").
+- "recommended_crop": a string representing the recommended crop (must be chosen from this list: {crops_list}).
 
 Do not include any explanation, markdown formatting (like ```json), or extra text outside the JSON object.
 """
@@ -72,15 +73,16 @@ Do not include any explanation, markdown formatting (like ```json), or extra tex
             }
             return fallback_data
 
-    def __call__(self, day: int) -> dict:
+    def __call__(self, day: int, crops_list: str = "rice, wheat, corn") -> dict:
         """
         Makes the WeatherAgent instance directly callable.
         
         Parameters:
             day (int): The day number.
+            crops_list (str): Comma separated list of crops to evaluate.
             
         Returns:
             dict: The weather simulation dictionary.
         """
-        return self.simulate_weather(day)
+        return self.simulate_weather(day, crops_list)
 

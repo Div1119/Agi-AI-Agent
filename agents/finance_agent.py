@@ -12,17 +12,12 @@ class FinanceAgent:
     def __init__(self, default_budget: int = 50000):
         self.default_budget = default_budget
 
-    def get_financial_status(self) -> dict:
+    def get_financial_status(self, crops_list: str = "rice, wheat, corn") -> dict:
         """
         Calculates the financial status of the farm based on previous turns.
         
         Returns:
-            dict: Financial status containing:
-                - available_money (int)
-                - max_seed_budget (int)
-                - can_afford_rice (bool)
-                - can_afford_wheat (bool)
-                - can_afford_corn (bool)
+            dict: Financial status containing available money, max seed budget and affordability indicators for crops.
         """
         try:
             # Read previous turns from the SQLite database
@@ -37,30 +32,29 @@ class FinanceAgent:
             # Calculate max seed budget (30% of available_money as int)
             max_seed_budget = int(0.30 * available_money)
             
-            # Affordability checks
-            can_afford_rice = available_money >= 5000
-            can_afford_wheat = available_money >= 3000
-            can_afford_corn = available_money >= 4000
-            
-            return {
+            # Dynamic affordability checks
+            status = {
                 "available_money": available_money,
-                "max_seed_budget": max_seed_budget,
-                "can_afford_rice": can_afford_rice,
-                "can_afford_wheat": can_afford_wheat,
-                "can_afford_corn": can_afford_corn
+                "max_seed_budget": max_seed_budget
             }
+            for crop in crops_list.split(','):
+                c_name = crop.strip().lower()
+                cost = 3000 if c_name == 'wheat' else (5000 if c_name == 'rice' else 4000)
+                status[f"can_afford_{c_name}"] = available_money >= cost
+            
+            return status
             
         except Exception as e:
             raise RuntimeError(f"Error calculating financial status: {str(e)}") from e
 
-    def __call__(self) -> dict:
+    def __call__(self, crops_list: str = "rice, wheat, corn") -> dict:
         """
         Makes the FinanceAgent instance directly callable.
         
         Returns:
             dict: The financial status dictionary.
         """
-        return self.get_financial_status()
+        return self.get_financial_status(crops_list)
 
 if __name__ == "__main__":
     agent = FinanceAgent()

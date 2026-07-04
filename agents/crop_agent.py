@@ -15,16 +15,13 @@ class CropStrategyAgent:
         # Initialize the model (using gemini-2.0-flash as requested)
         self.model = genai.GenerativeModel("gemini-2.0-flash")
 
-    def recommend_crop(self, weather_data: dict) -> dict:
+    def recommend_crop(self, weather_data: dict, crops_list: str = "rice, wheat, corn") -> dict:
         """
-        Analyzes weather conditions and compares profitability of rice, wheat, and corn.
+        Analyzes weather conditions and compares suitability/profitability of specified crops.
         
         Parameters:
-            weather_data (dict): A dictionary containing:
-                - rain_probability (int)
-                - temperature (float)
-                - risk (str)
-                - recommended_crop (str)
+            weather_data (dict): Weather conditions/predictions.
+            crops_list (str): Comma separated list of crops to evaluate.
                 
         Returns:
             dict: A dictionary containing:
@@ -34,14 +31,14 @@ class CropStrategyAgent:
                 - reasoning (str)
         """
         prompt = f"""
-Analyze the following weather conditions for a farm and compare the profitability of planting rice, wheat, or corn:
+Analyze the following weather conditions for a farm and compare the profitability of planting these crops: {crops_list}
 - Rain Probability: {weather_data.get('rain_probability')}%
 - Temperature: {weather_data.get('temperature')}°C
 - Risk Level: {weather_data.get('risk')}
 - Preliminary Recommended Crop: {weather_data.get('recommended_crop')}
 
 Return ONLY a valid JSON object with the following fields:
-- "best_crop": a string representing the final crop choice ("rice", "wheat", or "corn").
+- "best_crop": a string representing the final crop choice (must be chosen from this list: {crops_list}).
 - "expected_profit": an integer representing the expected profit in rupees.
 - "confidence": a string representing the confidence level ("low", "medium", or "high").
 - "reasoning": a single sentence explaining why this crop is the best choice under these weather conditions.
@@ -83,14 +80,15 @@ Do not include any explanation, markdown formatting (like ```json), or extra tex
             }
             return fallback_data
 
-    def __call__(self, weather_data: dict) -> dict:
+    def __call__(self, weather_data: dict, crops_list: str = "rice, wheat, corn") -> dict:
         """
         Makes the CropStrategyAgent instance directly callable.
         
         Parameters:
             weather_data (dict): The input weather data.
+            crops_list (str): Comma separated list of crops to evaluate.
             
         Returns:
             dict: The crop strategy recommendation dictionary.
         """
-        return self.recommend_crop(weather_data)
+        return self.recommend_crop(weather_data, crops_list)

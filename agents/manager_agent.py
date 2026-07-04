@@ -15,14 +15,15 @@ class FarmManagerAgent:
         # Initialize the model (using gemini-2.0-flash as requested)
         self.model = genai.GenerativeModel("gemini-2.0-flash")
 
-    def make_decision(self, weather_report: dict, crop_report: dict, finance_report: dict) -> dict:
+    def make_decision(self, weather_report: dict, crop_report: dict, finance_report: dict, crops_list: str = "rice, wheat, corn") -> dict:
         """
         Acts as a farm manager and makes a final farming decision based on weather, crop, and financial reports.
         
         Parameters:
             weather_report (dict): Weather conditions/predictions.
-            crop_report (dict): Recommendations and profitability calculations for crops.
+            crop_report (dict): Recommendations and suitability calculations.
             finance_report (dict): Available budget and seed affordabilities.
+            crops_list (str): Comma separated list of crops to evaluate.
             
         Returns:
             dict: A dictionary containing:
@@ -47,7 +48,7 @@ FINANCIAL REPORT:
 Make a decision that maximizes profit while staying within the financial boundaries (max_seed_budget and available_money) and mitigating weather risk.
 
 Return ONLY a valid JSON object with the following fields:
-- "action": a string describing the action to take (e.g., "buy_rice_seed", "buy_wheat_seed", "buy_corn_seed", or "wait").
+- "action": a string describing the action to take (e.g., "buy_X_seed" where X is a crop from this list: {crops_list}, or "wait").
 - "quantity": an integer representing the quantity of seeds or resources to buy/use (0 if action is "wait").
 - "estimated_cost": an integer representing the total estimated cost in rupees.
 - "expected_return": an integer representing the expected return/profit in rupees.
@@ -118,16 +119,17 @@ Do not include any explanation, markdown formatting (like ```json), or extra tex
             }
             return fallback_data
 
-    def __call__(self, weather_report: dict, crop_report: dict, finance_report: dict) -> dict:
+    def __call__(self, weather_report: dict, crop_report: dict, finance_report: dict, crops_list: str = "rice, wheat, corn") -> dict:
         """
         Makes the FarmManagerAgent instance directly callable.
         
         Parameters:
             weather_report (dict): Weather conditions/predictions.
-            crop_report (dict): Recommendations and profitability calculations for crops.
+            crop_report (dict): Recommendations and suitability calculations.
             finance_report (dict): Available budget and seed affordabilities.
+            crops_list (str): Comma separated list of crops to evaluate.
             
         Returns:
             dict: The final decision dictionary.
         """
-        return self.make_decision(weather_report, crop_report, finance_report)
+        return self.make_decision(weather_report, crop_report, finance_report, crops_list)

@@ -273,6 +273,7 @@ if ($action === 'run_simulation') {
         
         $results = [];
         $available_money = 50000;
+        $crops_list = isset($_POST['crops']) ? trim($_POST['crops']) : "rice, wheat, corn";
         
         for ($idx = 0; $idx < $total_turns; $idx++) {
             $turn = $idx + 1;
@@ -288,22 +289,24 @@ if ($action === 'run_simulation') {
                     "recommended_crop" => $day_data['recommended_crop']
                 ];
             } else {
-                $weatherPrompt = "Simulate weather conditions for a farm on day $turn. Return ONLY a valid JSON object with fields: 'rain_probability' (0-100), 'temperature' (in Celsius), 'risk' ('low', 'medium', or 'high'), 'recommended_crop' ('rice', 'wheat', or 'corn').";
+                $weatherPrompt = "Simulate weather conditions for a farm on day $turn. Return ONLY a valid JSON object with fields: 'rain_probability' (0-100), 'temperature' (in Celsius), 'risk' ('low', 'medium', or 'high'), 'recommended_crop' (must be chosen from this list: $crops_list).";
                 try {
                     $weatherJson = callGeminiAPI($weatherPrompt);
                     $weather = json_decode($weatherJson, true);
                 } catch (Exception $e) {
+                    $cropsArray = array_map('trim', explode(',', $crops_list));
+                    $fallbackCrop = $cropsArray[0] ?: "wheat";
                     $weather = [
                         "rain_probability" => intval(($turn * 17) % 100),
                         "temperature" => round(20.0 + ($turn * 2.5) % 15, 1),
                         "risk" => $turn % 2 === 0 ? "medium" : "low",
-                        "recommended_crop" => "wheat"
+                        "recommended_crop" => $fallbackCrop
                     ];
                 }
             }
             
             // 2. Crop Strategy recommendation
-            $cropPrompt = "Analyze weather conditions and compare profitability of planting rice, wheat, or corn: Weather: " . json_encode($weather) . ". Return ONLY a valid JSON object with: 'best_crop', 'expected_profit' (int), 'confidence', 'reasoning'.";
+            $cropPrompt = "Analyze weather conditions and compare profitability of planting these crops: $crops_list. Weather: " . json_encode($weather) . ". Return ONLY a valid JSON object with: 'best_crop' (must be chosen from list: $crops_list), 'expected_profit' (int), 'confidence', 'reasoning'.";
             try {
                 $cropJson = callGeminiAPI($cropPrompt);
                 $crop = json_decode($cropJson, true);
@@ -320,21 +323,23 @@ if ($action === 'run_simulation') {
             $max_seed_budget = intval(0.30 * $available_money);
             $finance = [
                 "available_money" => $available_money,
-                "max_seed_budget" => $max_seed_budget,
-                "can_afford_rice" => $available_money >= 5000,
-                "can_afford_wheat" => $available_money >= 3000,
-                "can_afford_corn" => $available_money >= 4000
+                "max_seed_budget" => $max_seed_budget
             ];
+            foreach (explode(',', $crops_list) as $cropItem) {
+                $c_name = trim(strtolower($cropItem));
+                if ($c_name === '') continue;
+                $cost = ($c_name === 'wheat') ? 3000 : (($c_name === 'rice') ? 5000 : 4000);
+                $finance["can_afford_" . $c_name] = ($available_money >= $cost);
+            }
             
             // 4. Farm Manager decisions
-            $managerPrompt = "You are an expert farm manager. Based on these reports, make the final farming decision: WEATHER: " . json_encode($weather) . ", CROP: " . json_encode($crop) . ", FINANCE: " . json_encode($finance) . ". Return ONLY a JSON object with: 'action' (buy_rice_seed, buy_wheat_seed, buy_corn_seed, wait), 'quantity' (int), 'estimated_cost' (int), 'expected_return' (int), 'reasoning'.";
+            $managerPrompt = "You are an expert farm manager. Based on these reports, make the final farming decision: WEATHER: " . json_encode($weather) . ", CROP: " . json_encode($crop) . ", FINANCE: " . json_encode($finance) . ". Return ONLY a JSON object with: 'action' (buy_{X}_seed where X is a crop from this list: $crops_list, or wait), 'quantity' (int), 'estimated_cost' (int), 'expected_return' (int), 'reasoning'.";
             try {
                 $managerJson = callGeminiAPI($managerPrompt);
                 $manager = json_decode($managerJson, true);
             } catch (Exception $e) {
                 $cropName = $crop['best_crop'];
-                $costs = ["rice" => 5000, "wheat" => 3000, "corn" => 4000];
-                $cost = $costs[$cropName] ?? 3000;
+                $cost = ($cropName === 'wheat') ? 3000 : (($cropName === 'rice') ? 5000 : 4000);
                 $qty = min(floor($max_seed_budget / $cost), floor($available_money / $cost));
                 $qty = max($qty, 1);
                 
@@ -914,20 +919,26 @@ Do not include any explanation, markdown formatting (like ```json), or extra tex
                     <p style="color: var(--text-muted); font-size: 0.95rem;">Run a default 5-day AI weather simulation, or upload a custom weather log to analyze crop decisions over any period.</p>
                 </div>
                 
-                <div style="display: flex; gap: 1.5rem; width: 100%; max-width: 700px; flex-wrap: wrap; justify-content: center; align-items: flex-start; border-top: 1px solid rgba(82, 183, 136, 0.15); padding-top: 1.5rem;">
-                    <div style="flex: 1; min-width: 130px; text-align: left;">
-                        <label style="font-size: 0.85rem; font-weight: 700; display: block; margin-bottom: 0.5rem; color: var(--text-muted);">📅 Simulation Days</label>
+                <div style="display: flex; gap: 1.5rem; width: 100%; max-width: 800px; flex-wrap: wrap; justify-content: center; align-items: flex-start; border-top: 1px solid rgba(82, 183, 136, 0.15); padding-top: 1.5rem;">
+                    <div style="flex: 1; min-width: 100px; text-align: left;">
+                        <label style="font-size: 0.85rem; font-weight: 700; display: block; margin-bottom: 0.5rem; color: var(--text-muted);">📅 Days</label>
                         <input type="number" id="sim-days-input" min="1" max="100" value="5" style="background: rgba(8, 18, 14, 0.7); border: 1px solid var(--border-color); color: #fff; padding: 0.5rem; border-radius: 6px; width: 100%; font-size: 0.9rem;">
-                        <p style="font-size: 0.75rem; color: rgba(255,255,255,0.4); margin-top: 0.25rem;">Set simulation length</p>
+                        <p style="font-size: 0.75rem; color: rgba(255,255,255,0.4); margin-top: 0.25rem;">Simulation length</p>
                     </div>
 
-                    <div style="flex: 2; min-width: 220px; text-align: left;">
-                        <label style="font-size: 0.85rem; font-weight: 700; display: block; margin-bottom: 0.5rem; color: var(--text-muted);">📁 Optional: Upload Weather Log (CSV)</label>
+                    <div style="flex: 2; min-width: 180px; text-align: left;">
+                        <label style="font-size: 0.85rem; font-weight: 700; display: block; margin-bottom: 0.5rem; color: var(--text-muted);">🌾 Crops to Optimize</label>
+                        <input type="text" id="sim-crops-input" value="rice, wheat, corn" style="background: rgba(8, 18, 14, 0.7); border: 1px solid var(--border-color); color: #fff; padding: 0.5rem; border-radius: 6px; width: 100%; font-size: 0.9rem;">
+                        <p style="font-size: 0.75rem; color: rgba(255,255,255,0.4); margin-top: 0.25rem;">Comma-separated list</p>
+                    </div>
+
+                    <div style="flex: 2; min-width: 200px; text-align: left;">
+                        <label style="font-size: 0.85rem; font-weight: 700; display: block; margin-bottom: 0.5rem; color: var(--text-muted);">📁 Upload Weather Log (CSV)</label>
                         <input type="file" id="sim-file-uploader" accept=".csv" style="background: rgba(8, 18, 14, 0.7); border: 1px solid var(--border-color); color: #fff; padding: 0.5rem; border-radius: 6px; width: 100%; font-size: 0.9rem;">
-                        <p style="font-size: 0.75rem; color: rgba(255,255,255,0.4); margin-top: 0.25rem;">Overrides days if uploaded. Headers: `day, rain_probability, temp...`</p>
+                        <p style="font-size: 0.75rem; color: rgba(255,255,255,0.4); margin-top: 0.25rem;">Overrides days. Headers: `day, rain_prob...`</p>
                     </div>
                     
-                    <button class="btn btn-primary btn-run" id="run-btn" onclick="startSimulation()" style="flex-shrink: 0; min-width: 180px; height: 50px; margin-top: 1.5rem;">
+                    <button class="btn btn-primary btn-run" id="run-btn" onclick="startSimulation()" style="flex-shrink: 0; min-width: 160px; height: 50px; margin-top: 1.5rem;">
                         🚀 Run Simulation
                     </button>
                 </div>
@@ -1024,6 +1035,7 @@ Do not include any explanation, markdown formatting (like ```json), or extra tex
                     
                     const fileInput = document.getElementById('sim-file-uploader');
                     const daysInput = document.getElementById('sim-days-input');
+                    const cropsInput = document.getElementById('sim-crops-input');
                     const file = fileInput.files[0];
                     const formData = new FormData();
                     if (file) {
@@ -1031,6 +1043,9 @@ Do not include any explanation, markdown formatting (like ```json), or extra tex
                     }
                     if (daysInput) {
                         formData.append('days', daysInput.value);
+                    }
+                    if (cropsInput) {
+                        formData.append('crops', cropsInput.value);
                     }
                     
                     const simulationPromise = fetch('?action=run_simulation', {

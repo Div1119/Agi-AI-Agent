@@ -966,20 +966,26 @@ DASHBOARD_HTML = """
         <p style="color: var(--text-muted); font-size: 0.95rem;">Run a default 5-day AI weather simulation, or upload a custom weather log to analyze crop decisions over any period.</p>
     </div>
     
-    <div style="display: flex; gap: 1.5rem; width: 100%; max-width: 700px; flex-wrap: wrap; justify-content: center; align-items: flex-start; border-top: 1px solid rgba(82, 183, 136, 0.15); padding-top: 1.5rem;">
-        <div style="flex: 1; min-width: 130px; text-align: left;" class="form-group">
-            <label class="form-label" style="font-size: 0.85rem; font-weight: 700;">📅 Simulation Days</label>
+    <div style="display: flex; gap: 1.5rem; width: 100%; max-width: 800px; flex-wrap: wrap; justify-content: center; align-items: flex-start; border-top: 1px solid rgba(82, 183, 136, 0.15); padding-top: 1.5rem;">
+        <div style="flex: 1; min-width: 100px; text-align: left;" class="form-group">
+            <label class="form-label" style="font-size: 0.85rem; font-weight: 700;">📅 Days</label>
             <input type="number" id="sim-days-input" min="1" max="100" value="5" style="background: rgba(8, 18, 14, 0.7); border: 1px solid var(--border-color); color: #fff; padding: 0.5rem; border-radius: 6px; width: 100%; font-size: 0.9rem;">
-            <p style="font-size: 0.75rem; color: rgba(255,255,255,0.4); margin-top: 0.25rem;">Set simulation length</p>
+            <p style="font-size: 0.75rem; color: rgba(255,255,255,0.4); margin-top: 0.25rem;">Simulation length</p>
         </div>
 
-        <div style="flex: 2; min-width: 220px; text-align: left;" class="form-group">
-            <label class="form-label" style="font-size: 0.85rem; font-weight: 700;">📁 Optional: Upload Weather Log (CSV)</label>
+        <div style="flex: 2; min-width: 180px; text-align: left;" class="form-group">
+            <label class="form-label" style="font-size: 0.85rem; font-weight: 700;">🌾 Crops to Optimize</label>
+            <input type="text" id="sim-crops-input" value="rice, wheat, corn" style="background: rgba(8, 18, 14, 0.7); border: 1px solid var(--border-color); color: #fff; padding: 0.5rem; border-radius: 6px; width: 100%; font-size: 0.9rem;">
+            <p style="font-size: 0.75rem; color: rgba(255,255,255,0.4); margin-top: 0.25rem;">Comma-separated list</p>
+        </div>
+
+        <div style="flex: 2; min-width: 200px; text-align: left;" class="form-group">
+            <label class="form-label" style="font-size: 0.85rem; font-weight: 700;">📁 Upload Weather Log (CSV)</label>
             <input type="file" id="sim-file-uploader" accept=".csv" style="background: rgba(8, 18, 14, 0.7); border: 1px solid var(--border-color); color: #fff; padding: 0.5rem; border-radius: 6px; width: 100%; font-size: 0.9rem;">
-            <p style="font-size: 0.75rem; color: rgba(255,255,255,0.4); margin-top: 0.25rem;">Overrides days if uploaded. Headers: `day, rain_probability, temp...`</p>
+            <p style="font-size: 0.75rem; color: rgba(255,255,255,0.4); margin-top: 0.25rem;">Overrides days. Headers: `day, rain_prob...`</p>
         </div>
         
-        <button class="btn btn-primary btn-run" id="run-btn" onclick="startSimulation()" style="flex-shrink: 0; min-width: 180px; height: 50px; margin-top: 1.5rem;">
+        <button class="btn btn-primary btn-run" id="run-btn" onclick="startSimulation()" style="flex-shrink: 0; min-width: 160px; height: 50px; margin-top: 1.5rem;">
             🚀 Run Simulation
         </button>
     </div>
@@ -1078,6 +1084,7 @@ DASHBOARD_HTML = """
         
         const fileInput = document.getElementById('sim-file-uploader');
         const daysInput = document.getElementById('sim-days-input');
+        const cropsInput = document.getElementById('sim-crops-input');
         const file = fileInput.files[0];
         const formData = new FormData();
         if (file) {
@@ -1085,6 +1092,9 @@ DASHBOARD_HTML = """
         }
         if (daysInput) {
             formData.append('days', daysInput.value);
+        }
+        if (cropsInput) {
+            formData.append('crops', cropsInput.value);
         }
         
         const simulationPromise = fetch('/run-simulation', {
@@ -2226,6 +2236,7 @@ def run_simulation():
 
     results = []
     simulation_days = custom_days if custom_days else None
+    crops_list = request.form.get("crops", "rice, wheat, corn")
     
     if simulation_days:
         total_turns = len(simulation_days)
@@ -2252,25 +2263,27 @@ def run_simulation():
             turn = idx + 1
             print(f"\n[Simulation] Simulating Turn {turn}/{total_turns}...")
             try:
-                weather_report = weather_agent(turn)
+                weather_report = weather_agent(turn, crops_list=crops_list)
             except Exception as e:
+                # Default fallback crop matching first item in list
+                first_crop = [c.strip() for c in crops_list.split(',') if c.strip()][0]
                 weather_report = {
                     "rain_probability": 30,
                     "temperature": 25.0,
                     "risk": "low",
-                    "recommended_crop": "wheat"
+                    "recommended_crop": first_crop
                 }
                 print(f"[WeatherAgent Error on Day {turn}] {e}")
         
         try:
             # 2. Crop recommendation suitability checks
-            crop_report = crop_agent(weather_report)
+            crop_report = crop_agent(weather_report, crops_list=crops_list)
             
             # 3. Financial budget verification checks
-            finance_report = finance_agent()
+            finance_report = finance_agent(crops_list=crops_list)
             
             # 4. Manager agricultural decision resolution
-            manager_decision = manager_agent(weather_report, crop_report, finance_report)
+            manager_decision = manager_agent(weather_report, crop_report, finance_report, crops_list=crops_list)
             
             # Write turn metrics to sqlite logs database
             save_turn(
