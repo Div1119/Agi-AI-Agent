@@ -966,14 +966,20 @@ DASHBOARD_HTML = """
         <p style="color: var(--text-muted); font-size: 0.95rem;">Run a default 5-day AI weather simulation, or upload a custom weather log to analyze crop decisions over any period.</p>
     </div>
     
-    <div style="display: flex; gap: 1.5rem; width: 100%; max-width: 600px; flex-wrap: wrap; justify-content: center; align-items: center; border-top: 1px solid rgba(82, 183, 136, 0.15); padding-top: 1.5rem;">
-        <div style="flex: 1; min-width: 250px; text-align: left;" class="form-group">
-            <label class="form-label" style="font-size: 0.85rem; font-weight: 700;">📁 Optional: Upload Custom Weather Log (CSV)</label>
+    <div style="display: flex; gap: 1.5rem; width: 100%; max-width: 700px; flex-wrap: wrap; justify-content: center; align-items: flex-start; border-top: 1px solid rgba(82, 183, 136, 0.15); padding-top: 1.5rem;">
+        <div style="flex: 1; min-width: 130px; text-align: left;" class="form-group">
+            <label class="form-label" style="font-size: 0.85rem; font-weight: 700;">📅 Simulation Days</label>
+            <input type="number" id="sim-days-input" min="1" max="100" value="5" style="background: rgba(8, 18, 14, 0.7); border: 1px solid var(--border-color); color: #fff; padding: 0.5rem; border-radius: 6px; width: 100%; font-size: 0.9rem;">
+            <p style="font-size: 0.75rem; color: rgba(255,255,255,0.4); margin-top: 0.25rem;">Set simulation length</p>
+        </div>
+
+        <div style="flex: 2; min-width: 220px; text-align: left;" class="form-group">
+            <label class="form-label" style="font-size: 0.85rem; font-weight: 700;">📁 Optional: Upload Weather Log (CSV)</label>
             <input type="file" id="sim-file-uploader" accept=".csv" style="background: rgba(8, 18, 14, 0.7); border: 1px solid var(--border-color); color: #fff; padding: 0.5rem; border-radius: 6px; width: 100%; font-size: 0.9rem;">
-            <p style="font-size: 0.75rem; color: rgba(255,255,255,0.4); margin-top: 0.25rem;">Headers: `day, rain_probability, temperature, risk, recommended_crop`</p>
+            <p style="font-size: 0.75rem; color: rgba(255,255,255,0.4); margin-top: 0.25rem;">Overrides days if uploaded. Headers: `day, rain_probability, temp...`</p>
         </div>
         
-        <button class="btn btn-primary btn-run" id="run-btn" onclick="startSimulation()" style="flex-shrink: 0; min-width: 200px; height: 50px;">
+        <button class="btn btn-primary btn-run" id="run-btn" onclick="startSimulation()" style="flex-shrink: 0; min-width: 180px; height: 50px; margin-top: 1.5rem;">
             🚀 Run Simulation
         </button>
     </div>
@@ -1071,10 +1077,14 @@ DASHBOARD_HTML = """
         setStep(null);
         
         const fileInput = document.getElementById('sim-file-uploader');
+        const daysInput = document.getElementById('sim-days-input');
         const file = fileInput.files[0];
         const formData = new FormData();
         if (file) {
             formData.append('file', file);
+        }
+        if (daysInput) {
+            formData.append('days', daysInput.value);
         }
         
         const simulationPromise = fetch('/run-simulation', {
@@ -2071,19 +2081,7 @@ ABOUT_HTML = """
         margin: 0 auto;
         display: flex;
         flex-direction: column;
-        gap: 3rem;
-    }
-    .about-header {
-        text-align: center;
-    }
-    .about-header h2 {
-        font-size: 2.2rem;
-        margin-bottom: 1rem;
-    }
-    .about-desc {
-        font-size: 1.1rem;
-        line-height: 1.7;
-        color: var(--text-muted);
+        gap: 2.5rem;
     }
     
     /* Developer Profile Card */
@@ -2112,122 +2110,26 @@ ABOUT_HTML = """
         font-weight: 700;
         margin-bottom: 0.25rem;
     }
-    .profile-title {
-        font-size: 1.1rem;
-        color: var(--accent-color);
-        font-weight: 600;
-    }
-    .profile-inst {
-        font-size: 1rem;
-        color: var(--text-muted);
-    }
-    
-    /* Badge styling */
-    .badge-capstone {
-        background: linear-gradient(135deg, #4285F4 0%, #EA4335 30%, #FBBC05 60%, #34A853 100%);
-        padding: 2px;
-        border-radius: 9999px;
-        display: inline-block;
-        box-shadow: 0 4px 15px rgba(66, 133, 244, 0.3);
-        margin: 0.5rem 0;
-    }
-    .badge-inner {
-        background: #08120e;
-        color: #fff;
-        padding: 0.6rem 1.8rem;
-        border-radius: 9999px;
-        font-weight: 700;
-        font-size: 1rem;
-        font-family: 'Poppins', sans-serif;
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-    }
-    
-    /* Tech Stack */
-    .tech-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-        gap: 1.5rem;
-    }
-    .tech-card {
-        padding: 1.5rem;
-        text-align: center;
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
-    }
-    .tech-icon {
-        font-size: 2rem;
-    }
-    .tech-title {
-        font-size: 1.1rem;
-        font-weight: 700;
-    }
-    
-    /* GitHub button */
-    .btn-github {
-        background: #24292e;
-        color: #fff;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        margin-top: 1rem;
-        width: auto !important;
-    }
-    .btn-github:hover {
-        background: #2f363d;
-        transform: translateY(-2px);
-    }
 </style>
 
 <div class="about-container">
-    <div class="about-header">
-        <h2>About the Project</h2>
-        <p class="about-desc">
-            Agi-AI-Agent is an intelligent cooperative multi-agent agricultural manager system designed to simulate, optimize, and log daily crop strategies under varying weather risks and financial constraints. Using advanced Large Language Models, the agents work in sequence to reach optimal solutions.
-        </p>
-    </div>
-    
     <div class="profile-card glass-card">
         <div class="profile-avatar">👨‍💻</div>
         <div>
             <h3 class="profile-name">Divyanshi Dixit</h3>
-            <div class="profile-title">B.Tech Bioinformatics</div>
-            <div class="profile-inst">Jaypee University of Information Technology, 2026</div>
         </div>
-        
-        <div class="badge-capstone">
-            <div class="badge-inner">
-                <span>🏆</span> Google x Kaggle Capstone 2026
-            </div>
-        </div>
-        
-        <a href="https://github.com/Div1119/Agi-AI-Agent" target="_blank" class="btn btn-github">
-            <svg height="24" viewBox="0 0 16 16" width="24" fill="#fff" style="margin-right: 0.5rem;">
-                <path fill-rule="evenodd" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"></path>
-            </svg>
-            GitHub Repository &rarr;
-        </a>
     </div>
     
-    <div>
-        <h3 style="text-align: center; margin-bottom: 2rem;">🛠️ Technology Stack</h3>
-        <div class="tech-grid">
-            <div class="tech-card glass-card">
-                <span class="tech-icon">🐍</span>
-                <span class="tech-title">Python / Flask</span>
-            </div>
-            <div class="tech-card glass-card">
-                <span class="tech-icon">🧠</span>
-                <span class="tech-title">Gemini 2.0 API</span>
-            </div>
-            <div class="tech-card glass-card">
-                <span class="tech-icon">💾</span>
-                <span class="tech-title">SQLite Database</span>
-            </div>
-            <div class="tech-card glass-card">
-                <span class="tech-icon">🎨</span>
-                <span class="tech-title">HTML & CSS Grid</span>
-            </div>
+    <div class="glass-card" style="display: flex; flex-direction: column; gap: 1.25rem;">
+        <h3 style="color: var(--accent-color); border-bottom: 1px solid rgba(82, 183, 136, 0.15); padding-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
+            ❔ Help Center
+        </h3>
+        <p style="color: var(--text-muted); font-size: 0.95rem; line-height: 1.6; margin: 0;">
+            Welcome to the AgiAI Help Center. For support, system administration questions, or inquiries, please contact the administrator.
+        </p>
+        <div style="margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.6rem; font-size: 0.95rem;">
+            <div>📧 Support Email: <strong style="color: #fff;">support@agiaifarm.com</strong></div>
+            <div>⏱️ Response Time: <strong style="color: #fff;">Within 24 Hours</strong></div>
         </div>
     </div>
 </div>
@@ -2324,7 +2226,15 @@ def run_simulation():
 
     results = []
     simulation_days = custom_days if custom_days else None
-    total_turns = len(simulation_days) if simulation_days else 5
+    
+    if simulation_days:
+        total_turns = len(simulation_days)
+    else:
+        try:
+            total_turns = int(request.form.get("days", 5))
+            total_turns = max(1, min(total_turns, 100))
+        except Exception:
+            total_turns = 5
 
     # Run the agent loop
     for idx in range(total_turns):
@@ -2340,7 +2250,7 @@ def run_simulation():
             print(f"\n[Simulation] Custom Day {turn}/{total_turns}: {weather_report}")
         else:
             turn = idx + 1
-            print(f"\n[Simulation] Simulating Turn {turn}/5...")
+            print(f"\n[Simulation] Simulating Turn {turn}/{total_turns}...")
             try:
                 weather_report = weather_agent(turn)
             except Exception as e:

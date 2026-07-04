@@ -264,7 +264,12 @@ if ($action === 'run_simulation') {
         }
         
         $simulation_days = count($custom_days) > 0 ? $custom_days : null;
-        $total_turns = $simulation_days ? count($simulation_days) : 5;
+        if ($simulation_days) {
+            $total_turns = count($simulation_days);
+        } else {
+            $total_turns = isset($_POST['days']) ? intval($_POST['days']) : 5;
+            $total_turns = max(1, min($total_turns, 100));
+        }
         
         $results = [];
         $available_money = 50000;
@@ -909,14 +914,20 @@ Do not include any explanation, markdown formatting (like ```json), or extra tex
                     <p style="color: var(--text-muted); font-size: 0.95rem;">Run a default 5-day AI weather simulation, or upload a custom weather log to analyze crop decisions over any period.</p>
                 </div>
                 
-                <div style="display: flex; gap: 1.5rem; width: 100%; max-width: 600px; flex-wrap: wrap; justify-content: center; align-items: center; border-top: 1px solid rgba(82, 183, 136, 0.15); padding-top: 1.5rem;">
-                    <div style="flex: 1; min-width: 250px; text-align: left;">
-                        <label style="font-size: 0.85rem; font-weight: 700; display: block; margin-bottom: 0.5rem; color: var(--text-muted);">📁 Optional: Upload Custom Weather Log (CSV)</label>
+                <div style="display: flex; gap: 1.5rem; width: 100%; max-width: 700px; flex-wrap: wrap; justify-content: center; align-items: flex-start; border-top: 1px solid rgba(82, 183, 136, 0.15); padding-top: 1.5rem;">
+                    <div style="flex: 1; min-width: 130px; text-align: left;">
+                        <label style="font-size: 0.85rem; font-weight: 700; display: block; margin-bottom: 0.5rem; color: var(--text-muted);">📅 Simulation Days</label>
+                        <input type="number" id="sim-days-input" min="1" max="100" value="5" style="background: rgba(8, 18, 14, 0.7); border: 1px solid var(--border-color); color: #fff; padding: 0.5rem; border-radius: 6px; width: 100%; font-size: 0.9rem;">
+                        <p style="font-size: 0.75rem; color: rgba(255,255,255,0.4); margin-top: 0.25rem;">Set simulation length</p>
+                    </div>
+
+                    <div style="flex: 2; min-width: 220px; text-align: left;">
+                        <label style="font-size: 0.85rem; font-weight: 700; display: block; margin-bottom: 0.5rem; color: var(--text-muted);">📁 Optional: Upload Weather Log (CSV)</label>
                         <input type="file" id="sim-file-uploader" accept=".csv" style="background: rgba(8, 18, 14, 0.7); border: 1px solid var(--border-color); color: #fff; padding: 0.5rem; border-radius: 6px; width: 100%; font-size: 0.9rem;">
-                        <p style="font-size: 0.75rem; color: rgba(255,255,255,0.4); margin-top: 0.25rem;">Headers: `day, rain_probability, temperature, risk, recommended_crop`</p>
+                        <p style="font-size: 0.75rem; color: rgba(255,255,255,0.4); margin-top: 0.25rem;">Overrides days if uploaded. Headers: `day, rain_probability, temp...`</p>
                     </div>
                     
-                    <button class="btn btn-primary btn-run" id="run-btn" onclick="startSimulation()">
+                    <button class="btn btn-primary btn-run" id="run-btn" onclick="startSimulation()" style="flex-shrink: 0; min-width: 180px; height: 50px; margin-top: 1.5rem;">
                         🚀 Run Simulation
                     </button>
                 </div>
@@ -1012,10 +1023,14 @@ Do not include any explanation, markdown formatting (like ```json), or extra tex
                     setStep(null);
                     
                     const fileInput = document.getElementById('sim-file-uploader');
+                    const daysInput = document.getElementById('sim-days-input');
                     const file = fileInput.files[0];
                     const formData = new FormData();
                     if (file) {
                         formData.append('file', file);
+                    }
+                    if (daysInput) {
+                        formData.append('days', daysInput.value);
                     }
                     
                     const simulationPromise = fetch('?action=run_simulation', {
@@ -1652,45 +1667,29 @@ Do not include any explanation, markdown formatting (like ```json), or extra tex
             // About page
             ?>
             <style>
-                .about-container { max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 3rem; }
-                .about-header { text-align: center; }
-                .about-header h2 { font-size: 2.2rem; margin-bottom: 1rem; }
-                .about-desc { font-size: 1.1rem; line-height: 1.7; color: var(--text-muted); }
+                .about-container { max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 2.5rem; }
                 .profile-card { padding: 2.5rem; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 1.25rem; }
                 .profile-avatar { font-size: 4rem; background: rgba(82, 183, 136, 0.1); width: 100px; height: 100px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid var(--accent-color); }
                 .profile-name { font-size: 1.8rem; font-weight: 700; }
-                .profile-title { font-size: 1.1rem; color: var(--accent-color); font-weight: 600; }
-                .profile-inst { font-size: 1rem; color: var(--text-muted); }
-                .badge-capstone { background: linear-gradient(135deg, #4285F4 0%, #EA4335 30%, #FBBC05 60%, #34A853 100%); padding: 2px; border-radius: 9999px; display: inline-block; }
-                .badge-inner { background: #08120e; color: #fff; padding: 0.6rem 1.8rem; border-radius: 9999px; font-weight: 700; display: flex; align-items: center; gap: 0.5rem; }
-                .tech-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1.5rem; }
-                .tech-card { padding: 1.5rem; text-align: center; }
-                .tech-icon { font-size: 2rem; display: block; margin-bottom: 0.5rem; }
-                .tech-title { font-size: 1.1rem; font-weight: 700; }
             </style>
             <div class="about-container">
-                <div class="about-header">
-                    <h2>About the Project</h2>
-                    <p class="about-desc">Agi-AI-Agent is an intelligent cooperative multi-agent agricultural manager system designed to simulate, optimize, and log daily crop strategies under varying weather risks and financial constraints.</p>
-                </div>
                 <div class="profile-card glass-card">
                     <div class="profile-avatar">👨‍💻</div>
                     <div>
                         <h3 class="profile-name">Divyanshi Dixit</h3>
-                        <div class="profile-title">B.Tech Bioinformatics</div>
-                        <div class="profile-inst">Jaypee University of Information Technology, 2026</div>
-                    </div>
-                    <div class="badge-capstone">
-                        <div class="badge-inner">🏆 Google x Kaggle Capstone 2026</div>
                     </div>
                 </div>
-                <div>
-                    <h3 style="text-align: center; margin-bottom: 2rem;">🛠️ Technology Stack</h3>
-                    <div class="tech-grid">
-                        <div class="tech-card glass-card"><span class="tech-icon">🐘</span><span class="tech-title">PHP Runtime</span></div>
-                        <div class="tech-card glass-card"><span class="tech-icon">🧠</span><span class="tech-title">Gemini 2.0 API</span></div>
-                        <div class="tech-card glass-card"><span class="tech-icon">💾</span><span class="tech-title">SQLite Database</span></div>
-                        <div class="tech-card glass-card"><span class="tech-icon">🎨</span><span class="tech-title">HTML & CSS Grid</span></div>
+                
+                <div class="glass-card" style="display: flex; flex-direction: column; gap: 1.25rem;">
+                    <h3 style="color: var(--accent-color); border-bottom: 1px solid rgba(82, 183, 136, 0.15); padding-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
+                        ❔ Help Center
+                    </h3>
+                    <p style="color: var(--text-muted); font-size: 0.95rem; line-height: 1.6; margin: 0;">
+                        Welcome to the AgiAI Help Center. For support, system administration questions, or inquiries, please contact the administrator.
+                    </p>
+                    <div style="margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.6rem; font-size: 0.95rem;">
+                        <div>📧 Support Email: <strong style="color: #fff;">support@agiaifarm.com</strong></div>
+                        <div>⏱️ Response Time: <strong style="color: #fff;">Within 24 Hours</strong></div>
                     </div>
                 </div>
             </div>
