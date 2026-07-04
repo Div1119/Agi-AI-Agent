@@ -1,0 +1,4 @@
+day,rain_probability,temperature,risk,recommended_crop
+1,85,18.5,medium,rice
+2,10,22.0,low,wheat
+3,95,29.5,high,rice
